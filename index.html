@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>R/R Calculator · Risk to Reward with Fees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+/* ─── Reset & Variables ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #080c10;
+  --bg2:         #0c1118;
+  --surface:     #111822;
+  --surface2:    #162030;
+  --surface3:    #1c2a3a;
+  --border:      #1f3044;
+  --border2:     #243650;
+  --border3:     #2d4460;
+
+  --green:       #00e5a0;
+  --green-dim:   rgba(0,229,160,.08);
+  --green-mid:   rgba(0,229,160,.15);
+  --red:         #ff4560;
+  --red-dim:     rgba(255,69,96,.08);
+  --red-mid:     rgba(255,69,96,.15);
+  --amber:       #ffb020;
+  --amber-dim:   rgba(255,176,32,.08);
+  --blue:        #4da6ff;
+  --blue-dim:    rgba(77,166,255,.08);
+  --purple:      #b87fff;
+  --purple-dim:  rgba(184,127,255,.08);
+  --cyan:        #00d4e8;
+  --cyan-dim:    rgba(0,212,232,.08);
+
+  --text:        #e2eaf4;
+  --text2:       #7a9bbf;
+  --text3:       #3d5a78;
+  --text4:       #253a52;
+
+  --font-mono:   'JetBrains Mono', monospace;
+  --font-display:'Syne', sans-serif;
+
+  --radius:      6px;
+  --radius-lg:   10px;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--border3) var(--bg);
+}
+
+body {
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid noise background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.13;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── Topbar ───────────────────────────────────────────────────────────────*/
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,12,16,.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 28px; height: 52px;
+}
+.topbar-logo {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 800;
+  color: var(--cyan);
+  letter-spacing: -0.5px;
+}
+.topbar-logo span { color: var(--text3); font-weight: 400; }
+.topbar-tag {
+  font-size: 10px; color: var(--text3);
+  border: 1px solid var(--border3);
+  padding: 2px 8px; border-radius: 20px;
+  letter-spacing: 1px; text-transform: uppercase;
+}
+.topbar-status {
+  margin-left: auto; font-size: 11px;
+  color: var(--text3); transition: color .3s, opacity .3s;
+}
+.topbar-status.ok   { color: var(--green); }
+.topbar-status.warn { color: var(--amber); }
+
+/* ─── Main layout ──────────────────────────────────────────────────────────*/
+.layout {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 20px;
+  padding: 20px 24px 40px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ─── Left panel ───────────────────────────────────────────────────────────*/
+.left-panel {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* ─── Cards ────────────────────────────────────────────────────────────────*/
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.card-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 1.5px; text-transform: uppercase;
+}
+.card-header .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-cyan   { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.dot-green  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot-red    { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.dot-purple { background: var(--purple); box-shadow: 0 0 6px var(--purple); }
+.card-header .hdr-label { color: var(--text2); }
+
+/* ─── Input rows ───────────────────────────────────────────────────────────*/
+.input-group {
+  padding: 4px 0;
+}
+.input-row {
+  display: flex; align-items: center;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  transition: background .15s;
+}
+.input-row:last-child { border-bottom: none; }
+.input-row:hover { background: var(--surface2); }
+.input-row:focus-within { background: var(--surface3); }
+.input-label {
+  flex: 1;
+  font-size: 11px; color: var(--text2);
+  line-height: 1.3;
+}
+.input-label small {
+  display: block; font-size: 9px; color: var(--text4);
+  margin-top: 1px;
+}
+.input-right {
+  display: flex; align-items: center; gap: 5px;
+  flex-shrink: 0;
+}
+.input-right input {
+  width: 108px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 5px 8px;
+  text-align: right;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.input-right input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(0,212,232,.12);
+}
+.input-right input::placeholder { color: var(--text4); }
+.input-unit {
+  font-size: 10px; color: var(--text3);
+  min-width: 18px; text-align: left;
+}
+.input-divider {
+  height: 1px; background: var(--border3);
+  margin: 2px 0; opacity: .4;
+}
+
+/* ─── Buttons ──────────────────────────────────────────────────────────────*/
+.btn-row {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px; padding: 4px 0 0;
+}
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px; font-weight: 600;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; padding: 10px 8px;
+  letter-spacing: .5px;
+  transition: all .15s;
+  position: relative; overflow: hidden;
+}
+.btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: white; opacity: 0;
+  transition: opacity .15s;
+}
+.btn:hover::after { opacity: .05; }
+.btn:active { transform: scale(.97); }
+
+.btn-calc {
+  background: var(--cyan);
+  color: #080c10;
+}
+.btn-reset {
+  background: var(--surface3);
+  color: var(--text2);
+  border: 1px solid var(--border3);
+}
+.btn-clear {
+  background: var(--red-dim);
+  color: var(--red);
+  border: 1px solid rgba(255,69,96,.2);
+}
+.btn-calc span.icon { font-size: 13px; }
+
+/* ─── Right panel ──────────────────────────────────────────────────────────*/
+.right-panel {
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+/* ─── RR Banner ────────────────────────────────────────────────────────────*/
+.rr-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  overflow: hidden;
+  min-height: 160px;
+}
+.banner-divider {
+  background: var(--border);
+  align-self: stretch;
+  margin: 20px 0;
+}
+.banner-block {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 24px 20px; text-align: center;
+}
+.banner-eyebrow {
+  font-size: 9px; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--text3);
+  margin-bottom: 6px;
+}
+.banner-value {
+  font-family: var(--font-display);
+  font-size: 52px; font-weight: 800;
+  line-height: 1; color: var(--text3);
+  transition: color .4s;
+}
+.banner-value.green { color: var(--green); text-shadow: 0 0 40px rgba(0,229,160,.3); }
+.banner-value.amber { color: var(--amber); text-shadow: 0 0 40px rgba(255,176,32,.3); }
+.banner-value.red   { color: var(--red);   text-shadow: 0 0 40px rgba(255,69,96,.3); }
+.banner-sub {
+  font-size: 10px; color: var(--text3); margin-top: 8px;
+  max-width: 260px; line-height: 1.5;
+}
+.banner-sub strong { color: var(--text2); }
+.banner-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+  border-radius: 20px; padding: 3px 10px; margin-top: 8px;
+  border: 1px solid transparent;
+}
+.badge-green { background: var(--green-dim); color: var(--green); border-color: rgba(0,229,160,.2); }
+.badge-red   { background: var(--red-dim);   color: var(--red);   border-color: rgba(255,69,96,.2); }
+.badge-cyan  { background: var(--cyan-dim);  color: var(--cyan);  border-color: rgba(0,212,232,.2); }
+
+/* Quantity banner block */
+.qty-value {
+  font-family: var(--font-display);
+  font-size: 46px; font-weight: 800;
+  line-height: 1; color: var(--cyan);
+  text-shadow: 0 0 40px rgba(0,212,232,.25);
+  transition: color .4s;
+}
+.qty-stats {
+  display: flex; flex-direction: column; gap: 4px;
+  margin-top: 10px; width: 100%; max-width: 240px;
+}
+.qty-stat {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10px;
+}
+.qty-stat-key { color: var(--text3); }
+.qty-stat-val { font-weight: 600; }
+.qty-stat-val.green  { color: var(--green); }
+.qty-stat-val.red    { color: var(--red); }
+.qty-stat-val.purple { color: var(--purple); }
+
+/* ─── Section header ───────────────────────────────────────────────────────*/
+.section-hdr {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 9px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text3); margin-bottom: 8px; margin-top: 4px;
+}
+.section-hdr::after {
+  content: ''; flex: 1; height: 1px;
+  background: var(--border);
+}
+.section-hdr.green { color: var(--green); }
+.section-hdr.green::after { background: var(--green-mid); }
+.section-hdr.red   { color: var(--red); }
+.section-hdr.red::after { background: var(--red-mid); }
+.section-hdr.cyan  { color: var(--cyan); }
+.section-hdr.cyan::after { background: var(--cyan-dim); }
+.section-hdr.purple{ color: var(--purple); }
+.section-hdr.purple::after { background: var(--purple-dim); }
+
+/* ─── Data tables ──────────────────────────────────────────────────────────*/
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.data-table th {
+  background: var(--surface2);
+  color: var(--text3);
+  font-size: 9px; letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 8px 12px;
+  text-align: right;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.data-table th:first-child { text-align: left; }
+.data-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  color: var(--text2);
+  font-size: 11px;
+}
+.data-table td:first-child { text-align: left; color: var(--text); }
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:nth-child(even) td { background: var(--surface2); }
+.data-table tr:hover td { background: var(--surface3); }
+.data-table td.eff-entry { color: var(--amber); font-weight: 600; }
+.data-table td.eff-sl    { color: var(--red);   font-weight: 600; }
+.data-table td.eff-tgt   { color: var(--green); font-weight: 600; }
+
+/* ─── KV Grid ──────────────────────────────────────────────────────────────*/
+.kv-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 1px; background: var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.kv-cell {
+  background: var(--surface);
+  padding: 10px 14px;
+}
+.kv-cell.full { grid-column: 1 / -1; }
+.kv-cell.accent-bg { background: var(--cyan-dim); }
+.kv-key {
+  font-size: 9px; color: var(--text3);
+  letter-spacing: .5px; text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.kv-val {
+  font-size: 15px; font-weight: 700;
+  color: var(--text); line-height: 1;
+}
+.kv-val.green  { color: var(--green); }
+.kv-val.red    { color: var(--red); }
+.kv-val.amber  { color: var(--amber); }
+.kv-val.cyan   { color: var(--cyan); }
+.kv-val.purple { color: var(--purple); }
+.kv-sub {
+  font-size: 9px; color: var(--text3); margin-top: 3px;
+}
+
+/* ─── RR Result row (formula box) ──────────────────────────────────────────*/
+.rr-result-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface2);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  border: 1px solid var(--border2);
+  margin-top: 4px;
+}
+.rr-result-row .lbl { font-size: 11px; color: var(--text2); }
+.rr-result-row .val {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 700;
+}
+
+/* ─── Comparison table ─────────────────────────────────────────────────────*/
+.cmp-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 11px; border-radius: var(--radius); overflow: hidden;
+}
+.cmp-table th {
+  padding: 8px 14px; font-size: 9px; letter-spacing: 1.5px;
+  text-transform: uppercase; font-weight: 600;
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+}
+.cmp-table th:nth-child(2) { color: var(--green); }
+.cmp-table th:nth-child(3) { color: var(--red); }
+.cmp-table th:nth-child(4) { color: var(--cyan); }
+.cmp-table td {
+  padding: 7px 14px; border-bottom: 1px solid var(--border);
+  color: var(--text2); font-size: 11px;
+}
+.cmp-table td:first-child { color: var(--text3); }
+.cmp-table tr:nth-child(even) td { background: var(--surface2); }
+.cmp-table tr:last-child td { border-bottom: none; }
+.cmp-table td.selected-val { font-weight: 700; }
+
+/* ─── Qty formula box ──────────────────────────────────────────────────────*/
+.formula-box {
+  background: var(--cyan-dim);
+  border: 1px solid rgba(0,212,232,.15);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--cyan);
+  font-weight: 600;
+  margin: 8px 0;
+  letter-spacing: .3px;
+}
+.qty-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 1px; background: var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.qty-breakdown-cell {
+  background: var(--surface);
+  padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.qty-breakdown-key {
+  font-size: 9px; color: var(--text3);
+  text-transform: uppercase; letter-spacing: .5px;
+}
+.qty-breakdown-val {
+  font-size: 17px; font-weight: 700;
+}
+
+/* ─── Footer note ──────────────────────────────────────────────────────────*/
+.footer-note {
+  font-size: 9px; color: var(--text4);
+  padding: 6px 0; border-top: 1px solid var(--border);
+  margin-top: 4px; line-height: 1.6;
+}
+
+/* ─── Placeholder state ────────────────────────────────────────────────────*/
+.placeholder {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  color: var(--text4); font-size: 11px; text-align: center;
+}
+.placeholder-icon { font-size: 32px; opacity: .3; }
+
+/* ─── Animations ───────────────────────────────────────────────────────────*/
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-in { animation: fadeSlide .25s ease forwards; }
+
+@keyframes pulse-green {
+  0%,100% { box-shadow: 0 0 0 0 rgba(0,229,160,.3); }
+  50%      { box-shadow: 0 0 0 6px rgba(0,229,160,0); }
+}
+.pulse { animation: pulse-green .6s ease; }
+
+/* ─── Responsive ────────────────────────────────────────────────────────────*/
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .rr-banner { grid-template-columns: 1fr; }
+  .banner-divider { display: none; }
+  .qty-breakdown-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Topbar ─────────────────────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="topbar-logo">R/R<span>calc</span></div>
+  <div class="topbar-tag">with fees &amp; GST</div>
+  <div class="topbar-status" id="status"></div>
+</header>
+
+<!-- ── Main Layout ────────────────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- ── LEFT PANEL ───────────────────────────────────────────────────────── -->
+  <aside class="left-panel">
+
+    <!-- Fee Parameters -->
+    <div class="card">
+      <div class="card-header">
+        <span class="dot dot-cyan"></span>
+        <span class="hdr-label">Fee Parameters</span>
+      </div>
+      <div class="input-group">
+        <div class="input-row">
+          <label class="input-label" for="sl_pts">Stop Loss Points</label>
+          <div class="input-right">
+            <input type="number" id="sl_pts"    value="200"  min="0" step="any" />
+            <span class="input-unit">pts</span>
+          </div>
+        </div>
+        <div class="input-divider"></div>
+        <div class="input-row">
+          <label class="input-label" for="entry_fee">Entry Fee</label>
+          <div class="input-right">
+            <input type="number" id="entry_fee" value="0.05" min="0" step="any" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="input-row">
+          <label class="input-label" for="gst_pct">GST on Fee</label>
+          <div class="input-right">
+            <input type="number" id="gst_pct"   value="18"   min="0" step="any" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="input-row">
+          <label class="input-label" for="sl_fee">Stop Loss Fee</label>
+          <div class="input-right">
+            <input type="number" id="sl_fee"    value="0.05" min="0" step="any" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="input-row">
+          <label class="input-label" for="tgt_fee">Target Fee</label>
+          <div class="input-right">
+            <input type="number" id="tgt_fee"   value="0.02" min="0" step="any" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="input-divider"></div>
+        <div class="input-row">
+          <label class="input-label" for="risk_amt">
+            Risk Amount / Trade
+            <small>leave blank to skip quantity calc</small>
+          </label>
+          <div class="input-right">
+            <input type="number" id="risk_amt"  placeholder="e.g. 5000" min="0" step="any" />
+            <span class="input-unit">₹</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Long Position -->
+    <div class="card">
+      <div class="card-header">
+        <span class="dot dot-green"></span>
+        <span class="hdr-label" style="color:var(--green)">Long Position</span>
+      </div>
+      <div class="input-group">
+        <div class="input-row">
+          <label class="input-label" for="l_entry">
+            Entry Price
+            <small>e.g.&nbsp;24500</small>
+          </label>
+          <div class="input-right">
+            <input type="text" id="l_entry" placeholder="optional" style="width:130px" />
+          </div>
+        </div>
+        <div class="input-row">
+          <label class="input-label" for="l_target">
+            Target Price
+            <small>e.g.&nbsp;24900&nbsp; or&nbsp; 24850,24950</small>
+          </label>
+          <div class="input-right">
+            <input type="text" id="l_target" placeholder="optional" style="width:130px" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Short Position -->
+    <div class="card">
+      <div class="card-header">
+        <span class="dot dot-red"></span>
+        <span class="hdr-label" style="color:var(--red)">Short Position</span>
+      </div>
+      <div class="input-group">
+        <div class="input-row">
+          <label class="input-label" for="s_entry">
+            Entry Price
+            <small>e.g.&nbsp;24500</small>
+          </label>
+          <div class="input-right">
+            <input type="text" id="s_entry" placeholder="optional" style="width:130px" />
+          </div>
+        </div>
+        <div class="input-row">
+          <label class="input-label" for="s_target">
+            Target Price
+            <small>e.g.&nbsp;24100&nbsp; or&nbsp; 24050,24150</small>
+          </label>
+          <div class="input-right">
+            <input type="text" id="s_target" placeholder="optional" style="width:130px" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row">
+      <button class="btn btn-calc" id="btn-calc" onclick="calculate()">
+        <span class="icon">▶</span> Calculate
+      </button>
+      <button class="btn btn-reset" onclick="resetDefaults()">↺ Reset</button>
+      <button class="btn btn-clear" onclick="clearPrices()">✕ Clear</button>
+    </div>
+
+    <div style="font-size:9px;color:var(--text4);text-align:center;padding:2px 0">
+      Press <kbd style="background:var(--surface2);border:1px solid var(--border2);border-radius:3px;padding:1px 5px;color:var(--text3)">Enter</kbd> to calculate
+    </div>
+
+  </aside>
+
+  <!-- ── RIGHT PANEL ──────────────────────────────────────────────────────── -->
+  <main class="right-panel" id="right-panel">
+
+    <!-- RR + Qty banner -->
+    <div class="rr-banner card" id="banner">
+      <!-- R:R Block -->
+      <div class="banner-block" id="rr-block">
+        <div class="banner-eyebrow">Risk to Reward Ratio</div>
+        <div class="banner-value" id="rr-value">—</div>
+        <div class="banner-sub" id="rr-sub">Enter prices and click ▶ Calculate</div>
+        <div id="rr-badges" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px"></div>
+      </div>
+      <div class="banner-divider"></div>
+      <!-- Quantity Block -->
+      <div class="banner-block" id="qty-block">
+        <div class="banner-eyebrow">Quantity / Trade</div>
+        <div class="qty-value" id="qty-value" style="color:var(--text3)">—</div>
+        <div style="font-size:9px;color:var(--text3);margin-top:4px" id="qty-sub">Enter risk amount ₹ to see quantity</div>
+        <div class="qty-stats" id="qty-stats" style="display:none">
+          <div class="qty-stat">
+            <span class="qty-stat-key">Loss at SL</span>
+            <span class="qty-stat-val red" id="qs-loss">—</span>
+          </div>
+          <div class="qty-stat">
+            <span class="qty-stat-key">Gain at Target</span>
+            <span class="qty-stat-val green" id="qs-gain">—</span>
+          </div>
+          <div class="qty-stat">
+            <span class="qty-stat-key">Total Fees</span>
+            <span class="qty-stat-val purple" id="qs-fees">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail area -->
+    <div id="detail-area">
+      <div class="placeholder">
+        <div class="placeholder-icon">📊</div>
+        <div>Results will appear here after calculation</div>
+        <div style="font-size:9px;color:var(--text4)">Supports Long · Short · or both simultaneously</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ──────────────────────────────────────────────────────────────────────────
+   Constants & Defaults
+────────────────────────────────────────────────────────────────────────── */
+const DEFAULTS = {
+  sl_pts:    200,
+  entry_fee: 0.05,
+  gst_pct:   18,
+  sl_fee:    0.05,
+  tgt_fee:   0.02,
+};
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Keyboard shortcut
+────────────────────────────────────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Helpers
+────────────────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const fmt  = (n, d=2) => '₹' + n.toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const fmtN = (n, d=2) => n.toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+function parsePrice(raw) {
+  raw = raw.trim();
+  if (raw.includes(',')) {
+    const parts = raw.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+    if (parts.length < 1 || parts.length > 2) throw new Error('Enter 1 or 2 comma-separated prices');
+    return parts.reduce((a, b) => a + b, 0) / parts.length;
+  }
+  const v = parseFloat(raw);
+  if (isNaN(v)) throw new Error(`"${raw}" is not a valid number`);
+  return v;
+}
+
+function feeGst(price, feePct, gstPct) {
+  const fee = price * feePct / 100;
+  const gst = fee   * gstPct  / 100;
+  return { fee, gst, total: fee + gst };
+}
+
+function computePosition(entry, target, sl, eFee, gstPct, sFee, tFee, isLong) {
+  const eF = feeGst(entry,  eFee,  gstPct);
+  const sF = feeGst(sl,     sFee,  gstPct);
+  const tF = feeGst(target, tFee,  gstPct);
+
+  let effEntry, effSL, effTarget, risk, reward, rawRisk, rawReward;
+
+  if (isLong) {
+    effEntry  = entry  + eF.total;   // pay more
+    effSL     = sl     - sF.total;   // receive less
+    effTarget = target - tF.total;   // receive less
+    risk      = effEntry  - effSL;
+    reward    = effTarget - effEntry;
+    rawRisk   = entry  - sl;
+    rawReward = target - entry;
+  } else {
+    effEntry  = entry  - eF.total;   // receive less
+    effSL     = sl     + sF.total;   // pay more
+    effTarget = target + tF.total;   // pay more
+    risk      = effSL     - effEntry;
+    reward    = effEntry  - effTarget;
+    rawRisk   = sl     - entry;
+    rawReward = entry  - target;
+  }
+
+  const rr     = risk   > 0 ? reward  / risk     : null;
+  const rawRR  = rawRisk > 0 ? rawReward / rawRisk : null;
+  const totalFees = eF.total + sF.total + tF.total;
+
+  return {
+    entry, target, sl,
+    effEntry, effSL, effTarget,
+    eF, sF, tF,
+    risk, reward, rr,
+    rawRisk, rawReward, rawRR,
+    totalFees,
+    targetDist: Math.abs(target - entry),
+  };
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Status bar
+────────────────────────────────────────────────────────────────────────── */
+let statusTimer;
+function setStatus(msg, cls = '') {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = 'topbar-status ' + cls;
+  clearTimeout(statusTimer);
+  if (msg) statusTimer = setTimeout(() => { el.textContent = ''; el.className = 'topbar-status'; }, 3000);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Alert helper (replaces alert())
+────────────────────────────────────────────────────────────────────────── */
+function showError(msg) {
+  setStatus('⚠ ' + msg, 'warn');
+  // also flash the calculate button red momentarily
+  const btn = $('btn-calc');
+  btn.style.background = 'var(--red)';
+  btn.style.color = '#fff';
+  setTimeout(() => { btn.style.background = ''; btn.style.color = ''; }, 600);
+  console.error(msg);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Reset / Clear
+────────────────────────────────────────────────────────────────────────── */
+function resetDefaults() {
+  $('sl_pts').value    = DEFAULTS.sl_pts;
+  $('entry_fee').value = DEFAULTS.entry_fee;
+  $('gst_pct').value   = DEFAULTS.gst_pct;
+  $('sl_fee').value    = DEFAULTS.sl_fee;
+  $('tgt_fee').value   = DEFAULTS.tgt_fee;
+  setStatus('Defaults restored', 'ok');
+}
+
+function clearPrices() {
+  ['l_entry','l_target','s_entry','s_target'].forEach(id => $(id).value = '');
+  $('risk_amt').value = '';
+  clearResults();
+  setStatus('Prices cleared', 'warn');
+}
+
+function clearResults() {
+  $('rr-value').textContent = '—';
+  $('rr-value').className   = 'banner-value';
+  $('rr-sub').innerHTML     = 'Enter prices and click ▶ Calculate';
+  $('rr-badges').innerHTML  = '';
+  $('qty-value').textContent = '—';
+  $('qty-value').style.color = 'var(--text3)';
+  $('qty-sub').textContent   = 'Enter risk amount ₹ to see quantity';
+  $('qty-stats').style.display = 'none';
+  $('detail-area').innerHTML = `
+    <div class="placeholder">
+      <div class="placeholder-icon">📊</div>
+      <div>Results will appear here after calculation</div>
+      <div style="font-size:9px;color:var(--text4)">Supports Long · Short · or both simultaneously</div>
+    </div>`;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Main Calculate
+────────────────────────────────────────────────────────────────────────── */
+function calculate() {
+  // Parse fee params
+  const sl_pts  = parseFloat($('sl_pts').value);
+  const eFee    = parseFloat($('entry_fee').value);
+  const gstPct  = parseFloat($('gst_pct').value);
+  const sFee    = parseFloat($('sl_fee').value);
+  const tFee    = parseFloat($('tgt_fee').value);
+
+  if ([sl_pts, eFee, gstPct, sFee, tFee].some(isNaN)) {
+    return showError('Invalid fee parameter — please enter numbers only.');
+  }
+
+  // Parse positions
+  let longD = null, shortD = null;
+  const le_s = $('l_entry').value.trim(), lt_s = $('l_target').value.trim();
+  const se_s = $('s_entry').value.trim(), st_s = $('s_target').value.trim();
+
+  if (le_s || lt_s) {
+    if (!le_s || !lt_s) return showError('Long position: provide BOTH entry and target.');
+    let le, lt;
+    try { le = parsePrice(le_s); lt = parsePrice(lt_s); } catch(e) { return showError('Long: ' + e.message); }
+    if (lt <= le) return showError('Long target must be ABOVE entry price.');
+    longD = computePosition(le, lt, le - sl_pts, eFee, gstPct, sFee, tFee, true);
+  }
+
+  if (se_s || st_s) {
+    if (!se_s || !st_s) return showError('Short position: provide BOTH entry and target.');
+    let se, st;
+    try { se = parsePrice(se_s); st = parsePrice(st_s); } catch(e) { return showError('Short: ' + e.message); }
+    if (st >= se) return showError('Short target must be BELOW entry price.');
+    shortD = computePosition(se, st, se + sl_pts, eFee, gstPct, sFee, tFee, false);
+  }
+
+  if (!longD && !shortD) return showError('Enter at least one position (Long or Short).');
+
+  // Select primary position for R:R (smaller target distance)
+  let sel, selLabel, selColor;
+  if (longD && shortD) {
+    const useLong = longD.targetDist <= shortD.targetDist;
+    sel = useLong ? longD : shortD;
+    selLabel = useLong ? 'LONG' : 'SHORT';
+    selColor = useLong ? 'var(--green)' : 'var(--red)';
+  } else {
+    sel = longD || shortD;
+    selLabel = longD ? 'LONG' : 'SHORT';
+    selColor = longD ? 'var(--green)' : 'var(--red)';
+  }
+
+  // ── Update RR banner ────────────────────────────────────────────────────
+  const rr = sel.rr;
+  const rrEl = $('rr-value');
+  let rrTxt, rrCls;
+  if (rr !== null && rr > 0) {
+    rrTxt = `1 : ${rr.toFixed(2)}`;
+    rrCls = rr >= 1.5 ? 'green' : rr >= 1.0 ? 'amber' : 'red';
+  } else {
+    rrTxt = 'Invalid'; rrCls = 'red';
+  }
+  rrEl.textContent = rrTxt;
+  rrEl.className   = `banner-value ${rrCls} pulse`;
+
+  $('rr-sub').innerHTML = `
+    <strong>${fmt(sel.risk, 2)}</strong> risk → <strong>${fmt(sel.reward, 2)}</strong> reward
+    <br>Without fees: 1 : ${sel.rawRR ? sel.rawRR.toFixed(3) : '—'}
+  `;
+
+  const badgesEl = $('rr-badges');
+  badgesEl.innerHTML = '';
+  const b1 = document.createElement('div');
+  b1.className = `banner-badge ${rrCls === 'green' ? 'badge-green' : rrCls === 'amber' ? 'badge-cyan' : 'badge-red'}`;
+  b1.textContent = selLabel;
+  badgesEl.appendChild(b1);
+
+  if (longD && shortD) {
+    const b2 = document.createElement('div');
+    b2.className = 'banner-badge badge-cyan';
+    b2.textContent = `min dist: ${sel.targetDist.toFixed(1)} pts`;
+    badgesEl.appendChild(b2);
+  }
+
+  // ── Quantity sizing (max risk position) ─────────────────────────────────
+  const riskStr = $('risk_amt').value.trim();
+  let qtyData = null;
+  if (riskStr) {
+    const riskAmt = parseFloat(riskStr);
+    if (isNaN(riskAmt) || riskAmt <= 0) return showError('Risk Amount must be a positive number.');
+
+    let qtyPos, qtyLabel, qtyColor;
+    if (longD && shortD) {
+      const useLong = longD.risk >= shortD.risk;
+      qtyPos   = useLong ? longD  : shortD;
+      qtyLabel = useLong ? 'LONG' : 'SHORT';
+      qtyColor = useLong ? 'var(--green)' : 'var(--red)';
+    } else {
+      qtyPos   = longD || shortD;
+      qtyLabel = longD ? 'LONG' : 'SHORT';
+      qtyColor = longD ? 'var(--green)' : 'var(--red)';
+    }
+
+    const qty         = riskAmt / qtyPos.risk;
+    const actualLoss  = qty * qtyPos.risk;
+    const actualGain  = qty * qtyPos.reward;
+    const actualFees  = qty * qtyPos.totalFees;
+
+    qtyData = { qty, riskAmt, actualLoss, actualGain, actualFees,
+                riskPerUnit: qtyPos.risk, rewardPerUnit: qtyPos.reward,
+                qtyPos, qtyLabel, qtyColor };
+
+    // Update qty banner
+    $('qty-value').textContent = fmtN(qty, 4);
+    $('qty-value').style.color = 'var(--cyan)';
+    $('qty-sub').textContent   = `using ${qtyLabel} (risk ₹${qtyPos.risk.toFixed(4)}/unit)`;
+    $('qty-sub').style.color   = qtyColor;
+    $('qty-stats').style.display = 'flex';
+    $('qs-loss').textContent   = fmt(actualLoss, 2);
+    $('qs-gain').textContent   = fmt(actualGain, 2);
+    $('qs-fees').textContent   = fmt(actualFees, 4);
+  } else {
+    $('qty-value').textContent = '—';
+    $('qty-value').style.color = 'var(--text3)';
+    $('qty-sub').textContent   = 'Enter risk amount ₹ to see quantity';
+    $('qty-sub').style.color   = '';
+    $('qty-stats').style.display = 'none';
+  }
+
+  // ── Build detail area ───────────────────────────────────────────────────
+  const detail = $('detail-area');
+  detail.innerHTML = '';
+  detail.className = 'fade-in';
+  void detail.offsetWidth; // reflow to restart animation
+
+  if (longD)  detail.appendChild(buildPositionBlock(longD, 'LONG',  'green', sel === longD));
+  if (shortD) detail.appendChild(buildPositionBlock(shortD, 'SHORT', 'red',  sel === shortD));
+  if (longD && shortD) detail.appendChild(buildComparison(longD, shortD, sel === longD ? 'long' : 'short'));
+  if (qtyData) detail.appendChild(buildQtyBlock(qtyData));
+  detail.appendChild(buildFooter(sl_pts, eFee, gstPct, sFee, tFee));
+
+  setStatus('Calculated ✓', 'ok');
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Build Position Block
+────────────────────────────────────────────────────────────────────────── */
+function buildPositionBlock(d, label, colorCls, isSelected) {
+  const frag = document.createDocumentFragment();
+  const wrap = el('div', { style: 'margin-bottom:20px' });
+
+  // Section header
+  const hdrTxt = isSelected ? `${label === 'LONG' ? '▲' : '▼'} ${label} — selected for R:R` : `${label === 'LONG' ? '▲' : '▼'} ${label}`;
+  wrap.appendChild(sectionHdr(hdrTxt, colorCls));
+
+  // Price table
+  wrap.appendChild(el('div', { style: 'overflow-x:auto;margin-bottom:10px' }, `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Raw Price</th>
+          <th>Fee</th>
+          <th>GST on Fee</th>
+          <th>Total Fee</th>
+          <th>Effective Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Entry</td>
+          <td>${fmt(d.entry, 2)}</td>
+          <td>${fmt(d.eF.fee, 4)}</td>
+          <td>${fmt(d.eF.gst, 4)}</td>
+          <td>${fmt(d.eF.total, 4)}</td>
+          <td class="eff-entry">${fmt(d.effEntry, 4)}</td>
+        </tr>
+        <tr>
+          <td>Stop Loss</td>
+          <td>${fmt(d.sl, 2)}</td>
+          <td>${fmt(d.sF.fee, 4)}</td>
+          <td>${fmt(d.sF.gst, 4)}</td>
+          <td>${fmt(d.sF.total, 4)}</td>
+          <td class="eff-sl">${fmt(d.effSL, 4)}</td>
+        </tr>
+        <tr>
+          <td>Target</td>
+          <td>${fmt(d.target, 2)}</td>
+          <td>${fmt(d.tF.fee, 4)}</td>
+          <td>${fmt(d.tF.gst, 4)}</td>
+          <td>${fmt(d.tF.total, 4)}</td>
+          <td class="eff-tgt">${fmt(d.effTarget, 4)}</td>
+        </tr>
+      </tbody>
+    </table>
+  `));
+
+  // Risk / Reward KV grid
+  const rrCls = d.rr >= 1.5 ? 'green' : d.rr >= 1.0 ? 'amber' : 'red';
+  wrap.appendChild(el('div', { class: 'kv-grid', style: 'margin-bottom:4px' }, `
+    <div class="kv-cell">
+      <div class="kv-key">Raw Risk</div>
+      <div class="kv-val" style="font-size:13px">${fmt(d.rawRisk, 4)}</div>
+    </div>
+    <div class="kv-cell">
+      <div class="kv-key">Raw Reward</div>
+      <div class="kv-val" style="font-size:13px">${fmt(d.rawReward, 4)}</div>
+    </div>
+    <div class="kv-cell">
+      <div class="kv-key">Risk (with fees)</div>
+      <div class="kv-val red" style="font-size:13px">${fmt(d.risk, 4)}</div>
+    </div>
+    <div class="kv-cell">
+      <div class="kv-key">Reward (with fees)</div>
+      <div class="kv-val green" style="font-size:13px">${fmt(d.reward, 4)}</div>
+    </div>
+    <div class="kv-cell">
+      <div class="kv-key">Raw R:R (no fees)</div>
+      <div class="kv-val" style="font-size:13px">1 : ${d.rawRR ? d.rawRR.toFixed(4) : '—'}</div>
+      <div class="kv-sub">before any charges</div>
+    </div>
+    <div class="kv-cell" style="background:var(--${rrCls === 'green' ? 'green' : rrCls === 'amber' ? 'amber' : 'red'}-dim)">
+      <div class="kv-key">Final R:R (with fees)</div>
+      <div class="kv-val ${rrCls}" style="font-size:18px">1 : ${d.rr ? d.rr.toFixed(4) : '—'}</div>
+      <div class="kv-sub">after all charges</div>
+    </div>
+  `));
+
+  const totalFeeRow = el('div', { class: 'footer-note' },
+    `Total fees (all 3 orders): <strong style="color:var(--purple)">${fmt(d.totalFees, 4)}</strong> per unit`);
+  wrap.appendChild(totalFeeRow);
+
+  frag.appendChild(wrap);
+  return frag;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Build Comparison Block
+────────────────────────────────────────────────────────────────────────── */
+function buildComparison(longD, shortD, selected) {
+  const frag = document.createDocumentFragment();
+  const wrap = el('div', { style: 'margin-bottom:20px' });
+
+  wrap.appendChild(sectionHdr('⚡ Comparison — both positions', 'purple'));
+
+  const longSel  = selected === 'long';
+  const shortSel = selected === 'short';
+
+  const rows = [
+    ['Target Distance', `${fmtN(longD.targetDist, 1)} pts`, `${fmtN(shortD.targetDist, 1)} pts`],
+    ['Risk (with fees)',    fmt(longD.risk, 4),    fmt(shortD.risk, 4)],
+    ['Reward (with fees)',  fmt(longD.reward, 4),  fmt(shortD.reward, 4)],
+    ['R:R (no fees)',  `1:${longD.rawRR ? longD.rawRR.toFixed(3):'—'}`, `1:${shortD.rawRR ? shortD.rawRR.toFixed(3):'—'}`],
+    ['R:R (with fees)',`1:${longD.rr ? longD.rr.toFixed(3):'—'}`,       `1:${shortD.rr ? shortD.rr.toFixed(3):'—'}`],
+    ['Total Fees/unit', fmt(longD.totalFees, 4), fmt(shortD.totalFees, 4)],
+  ];
+
+  const selTdL = longSel  ? ' class="selected-val" style="color:var(--green)"' : ' style="color:var(--text3)"';
+  const selTdS = shortSel ? ' class="selected-val" style="color:var(--red)"'   : ' style="color:var(--text3)"';
+
+  const tableRows = rows.map(([metric, lv, sv]) => `
+    <tr>
+      <td>${metric}</td>
+      <td${selTdL}>${lv} ${longSel ? '★' : ''}</td>
+      <td${selTdS}>${sv} ${shortSel ? '★' : ''}</td>
+    </tr>
+  `).join('');
+
+  wrap.appendChild(el('div', { style: 'overflow-x:auto' }, `
+    <table class="cmp-table">
+      <thead>
+        <tr>
+          <th style="text-align:left;color:var(--text3)">Metric</th>
+          <th>▲ LONG</th>
+          <th>▼ SHORT</th>
+        </tr>
+      </thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+  `));
+
+  const selNote = el('div', { class: 'footer-note' },
+    `★ R:R uses <strong style="color:${longSel?'var(--green)':'var(--red)'}">
+      ${longSel ? 'LONG' : 'SHORT'}</strong> (smaller target distance: ${fmtN(longSel ? longD.targetDist : shortD.targetDist, 1)} pts)`);
+  wrap.appendChild(selNote);
+
+  frag.appendChild(wrap);
+  return frag;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Build Quantity Block
+────────────────────────────────────────────────────────────────────────── */
+function buildQtyBlock(qd) {
+  const frag = document.createDocumentFragment();
+  const wrap = el('div', { style: 'margin-bottom:20px' });
+
+  wrap.appendChild(sectionHdr(`📐 Position Sizing — ${qd.qtyLabel} (max risk per unit)`, 'cyan'));
+
+  // Inputs used
+  wrap.appendChild(el('div', { class: 'kv-grid', style: 'margin-bottom:8px' }, `
+    <div class="kv-cell">
+      <div class="kv-key">Risk Budget</div>
+      <div class="kv-val cyan">${fmt(qd.riskAmt, 2)}</div>
+    </div>
+    <div class="kv-cell">
+      <div class="kv-key">Risk / Unit (with fees)</div>
+      <div class="kv-val">${fmt(qd.riskPerUnit, 4)}</div>
+    </div>
+    <div class="kv-cell full">
+      <div class="kv-key">Reward / Unit (with fees)</div>
+      <div class="kv-val">${fmt(qd.rewardPerUnit, 4)}</div>
+    </div>
+  `));
+
+  // Formula
+  wrap.appendChild(el('div', { class: 'formula-box' },
+    `${fmt(qd.riskAmt,2)}  ÷  ${fmt(qd.riskPerUnit,4)}  =  ${fmtN(qd.qty, 4)} units`
+  ));
+
+  // Results grid
+  wrap.appendChild(el('div', { class: 'qty-breakdown-grid' }, `
+    <div class="qty-breakdown-cell">
+      <div class="qty-breakdown-key">Quantity to Trade</div>
+      <div class="qty-breakdown-val cyan">${fmtN(qd.qty, 4)}</div>
+      <div style="font-size:9px;color:var(--text3);margin-top:2px">units</div>
+    </div>
+    <div class="qty-breakdown-cell">
+      <div class="qty-breakdown-key">Loss at SL</div>
+      <div class="qty-breakdown-val red">${fmt(qd.actualLoss, 2)}</div>
+      <div style="font-size:9px;color:var(--text3);margin-top:2px">= exact risk budget</div>
+    </div>
+    <div class="qty-breakdown-cell">
+      <div class="qty-breakdown-key">Gain at Target</div>
+      <div class="qty-breakdown-val green">${fmt(qd.actualGain, 2)}</div>
+      <div style="font-size:9px;color:var(--text3);margin-top:2px">if target is hit</div>
+    </div>
+  `));
+
+  const feesNote = el('div', { class: 'footer-note' },
+    `Total fees (all 3 orders × qty): <strong style="color:var(--purple)">${fmt(qd.actualFees, 4)}</strong>
+     · Loss at SL = exactly your risk budget · Fees scale linearly with quantity`);
+  wrap.appendChild(feesNote);
+
+  frag.appendChild(wrap);
+  return frag;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Footer
+────────────────────────────────────────────────────────────────────────── */
+function buildFooter(sl_pts, eFee, gstPct, sFee, tFee) {
+  return el('div', { class: 'footer-note' },
+    `Params used: SL=${sl_pts}pts · Entry fee=${eFee}% · GST=${gstPct}% · SL fee=${sFee}% · Target fee=${tFee}%
+     · SL = Entry ± SL Points · Fees applied per unit of price`);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   DOM helpers
+────────────────────────────────────────────────────────────────────────── */
+function el(tag, attrs = {}, html = '') {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v);
+  });
+  if (html) e.innerHTML = html;
+  return e;
+}
+
+function sectionHdr(text, cls = '') {
+  const d = document.createElement('div');
+  d.className = `section-hdr ${cls}`;
+  d.textContent = text;
+  return d;
+}
+</script>
+</body>
+</html>
